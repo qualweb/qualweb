@@ -65,13 +65,13 @@ export class QualwebPage {
       const [response, validation, sourceHtml] = await Promise.all([
         this.navigateToPage(options),
         this.getValidatorResult(options.validator),
-        this.getSourceHtml(options.viewport)
+        this.page.sourceFromNavigation ? undefined : this.getSourceHtml(options.viewport)
       ]);
 
       testingData.validation = validation;
-      testingData.sourceHtml = sourceHtml;
-
-      const sourceHTMLPuppeteer = await response?.text();
+      const sourceHTMLPuppeteer = await this.readResponse(response);
+      testingData.sourceHtml =
+        sourceHtml ?? sourceHTMLPuppeteer?.trim() ?? (await this.recoverSourceHtml(options.viewport));
 
       if (!this.isHtmlDocument(sourceHTMLPuppeteer)) {
         await this.page.goBack();
@@ -124,6 +124,24 @@ export class QualwebPage {
     ...args: Params
   ): Promise<Awaited<ReturnType<Func>>> {
     return this.page.evaluate(pageFunction, ...args);
+  }
+
+  /**
+   * The browser may have discarded the body by the time the page finished
+   * loading (heavy pages, client side redirects), which must not fail the
+   * evaluation.
+   */
+  private async readResponse(response: DriverResponse | null): Promise<string | undefined> {
+    try {
+      return await response?.text();
+    } catch (e) {
+      return undefined;
+    }
+  }
+
+  /** Requests the source again, falling back to the rendered document. */
+  private async recoverSourceHtml(options?: PageOptions): Promise<string> {
+    return (await this.getSourceHtml(options)) || this.page.content();
   }
 
   private navigateToPage(options: QualwebOptions): Promise<DriverResponse | null> {
