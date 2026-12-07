@@ -1,4 +1,5 @@
 export * from './ClusterOptions';
+export * from './StartOptions';
 export * from './driver';
 export * from './constants';
 export * from './ErrorManager.object';
