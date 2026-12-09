@@ -1,20 +1,23 @@
-import type { LaunchOptions, BrowserLaunchArgumentOptions, BrowserConnectOptions } from 'puppeteer';
 import puppeteer from 'puppeteer-extra';
 import { Cluster } from 'puppeteer-cluster';
 import StealthPlugin from 'puppeteer-extra-plugin-stealth';
 import AdBlocker from 'puppeteer-extra-plugin-adblocker';
 import type { ClusterOptions } from '../../ClusterOptions';
-import type { PuppeteerPlugins } from '../../PuppeteerPlugins';
 import type {
   Driver,
   DriverContext,
   DriverContextPage,
   DriverPool,
+  DriverSession,
   EvaluationJobData,
+  SessionOptions,
 } from '../types';
+import { resolveBrowser } from './browser/resolveBrowser';
+import type { PuppeteerDriverOptions, PuppeteerLaunchOptions } from './PuppeteerDriverOptions';
 import { PuppeteerDriverPage } from './PuppeteerDriverPage';
+import { PuppeteerDriverSession } from './PuppeteerDriverSession';
 
-export type PuppeteerLaunchOptions = LaunchOptions & BrowserLaunchArgumentOptions & BrowserConnectOptions;
+export type { PuppeteerDriverOptions, PuppeteerLaunchOptions } from './PuppeteerDriverOptions';
 
 /**
  * {@link DriverPool} implementation backed by puppeteer-cluster.
@@ -50,17 +53,7 @@ class PuppeteerDriverPool implements DriverPool {
  * puppeteer-extra) and puppeteer-cluster.
  */
 export class PuppeteerDriver implements Driver {
-  /**
-   * @param options.plugins - puppeteer-extra plugins to enable (stealth and/or adblock).
-   * @param options.launchOptions - Puppeteer launch options. Options passed to
-   * `QualWeb.start()` take precedence over these.
-   */
-  constructor(
-    private readonly options?: {
-      plugins?: PuppeteerPlugins;
-      launchOptions?: PuppeteerLaunchOptions;
-    }
-  ) {
+  constructor(private readonly options?: PuppeteerDriverOptions) {
     if (options?.plugins?.stealth) {
       puppeteer.use(StealthPlugin());
     }
@@ -80,6 +73,20 @@ export class PuppeteerDriver implements Driver {
     });
 
     return new PuppeteerDriverPool(cluster);
+  }
+
+  /**
+   * Unlike the pool, a session accepts a remote Chrome (`browserEndpoint`,
+   * `browserWSEndpoint` or `browserURL`), and the options given here are merged
+   * with the driver's launch options instead of replacing them.
+   */
+  public async launchSession(options?: SessionOptions, browserOptions?: unknown): Promise<DriverSession> {
+    const session = new PuppeteerDriverSession(
+      resolveBrowser(this.options, browserOptions as PuppeteerLaunchOptions | undefined),
+      options?.timeout ?? 60 * 1000
+    );
+    await session.connect();
+    return session;
   }
 
   public async launchContext(): Promise<DriverContext> {
