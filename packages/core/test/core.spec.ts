@@ -39,7 +39,9 @@ describe('Core', function () {
     const { system } = reports[url];
     expect(system.url?.completeUrl).to.equal(url);
     expect(system.page.dom.title).to.equal('Home');
-    expect(system.page.dom.html).to.include('<h1>Home</h1>');
+    // Since the qw-page scripts are awaited, the captured DOM carries qw-selector attributes,
+    // whose values contain ">" (escaped as &gt; only by newer Chrome versions).
+    expect(system.page.dom.html).to.match(/<h1\b[\s\S]*?>Home<\/h1>/);
     expect(system.page.dom.elementCount).to.be.greaterThan(5);
     expect(system.page.viewport).to.deep.include({ mobile: false, resolution: { width: 1366, height: 768 } });
   });
