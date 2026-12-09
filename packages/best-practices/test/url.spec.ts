@@ -1,17 +1,19 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect } from 'chai';
-import { QualWeb } from '@qualweb/core';
 import { usePuppeteer } from './util';
 
 describe('General tests', function () {
   const proxy = usePuppeteer();
 
-  it('Evaluates url', async function () {
+  it('Evaluates a page', async function () {
     this.timeout(0);
 
-    const url = 'https://valpacos.pt/';
+    // Local copy of a homepage, so the test does not depend on a live site.
+    const html = fs.readFileSync(path.resolve(__dirname, 'fixtures/pages/homepage.html'), 'utf-8');
 
     const page = proxy.page;
-    await page.goto(url);
+    await page.setContent(html);
 
     await page.addScriptTag({
       path: require.resolve('@qualweb/qw-page')
@@ -35,7 +37,9 @@ describe('General tests', function () {
       return bp.test().getReport();
     });
 
-    console.log(report);
-    expect(report);
+    expect(report.type).to.equal('best-practices');
+    expect(Object.keys(report.assertions)).to.not.be.empty;
+    expect(report.metadata.passed + report.metadata.failed + report.metadata.warning + report.metadata.inapplicable)
+      .to.equal(Object.keys(report.assertions).length);
   });
 });
