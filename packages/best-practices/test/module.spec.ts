@@ -1,3 +1,5 @@
+import fs from 'node:fs';
+import path from 'node:path';
 import { expect } from 'chai';
 import { QualWeb } from '@qualweb/core';
 import { BestPractices } from '../src';
@@ -14,16 +16,18 @@ describe('Module in core', () => {
 
     const bpInstance = new BestPractices();
 
-    const urlToEvaluate = 'https://www.google.com';
+    // Local copy of a homepage, so the test does not depend on a live site.
+    const html = fs.readFileSync(path.resolve(__dirname, 'fixtures/pages/homepage.html'), 'utf-8');
 
     const allReports = await qw.evaluate({
-      url: urlToEvaluate,
+      html,
       modules: [bpInstance],
     });
 
     await qw.stop();
 
-    const urlReport = allReports[urlToEvaluate];
+    // Reports for HTML input are keyed 'customHtml' (see @qualweb/core).
+    const urlReport = allReports['customHtml'];
 
     // TODO: write a more comprehensive set of assertions.
     expect(urlReport).to.not.be.undefined;

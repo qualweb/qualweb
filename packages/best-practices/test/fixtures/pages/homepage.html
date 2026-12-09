@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <!-- Local stand-in for a real-world website homepage, so whole-module
+         tests do not depend on a live site. It has the usual parts of a
+         municipal homepage (navigation, headings, images, a table, a form)
+         so that many best practices have something to test. -->
+    <title>Município Exemplo - Página Inicial</title>
+    <style>
+      body { font-family: Arial, sans-serif; color: #222; background: #fff; }
+      nav ul { list-style: none; }
+      .destaque { font-size: 1.2em; }
+    </style>
+  </head>
+  <body>
+    <a href="#conteudo">Saltar para o conteúdo</a>
+    <header>
+      <img src="data:image/gif;base64,R0lGODlhAQABAAAAACw=" alt="Brasão do Município Exemplo">
+      <nav aria-label="Principal">
+        <ul>
+          <li><a href="#municipio">Município</a></li>
+          <li><a href="#servicos">Serviços</a></li>
+          <li><a href="#noticias">Notícias</a></li>
+          <li><a href="#contactos">Contactos</a></li>
+        </ul>
+      </nav>
+    </header>
+    <main id="conteudo">
+      <h1>Bem-vindo ao Município Exemplo</h1>
+      <section id="noticias">
+        <h2>Notícias</h2>
+        <article>
+          <h3><a href="#noticia-1">Feira anual regressa em maio</a></h3>
+          <p class="destaque">A feira anual regressa ao centro da vila.</p>
+        </article>
+        <article>
+          <h3><a href="#noticia-2">Obras na estrada municipal</a></h3>
+          <p>As obras decorrem até ao fim do mês.</p>
+        </article>
+      </section>
+      <section id="servicos">
+        <h2>Horário de atendimento</h2>
+        <table>
+          <caption>Horário dos serviços municipais</caption>
+          <tr><th scope="col">Serviço</th><th scope="col">Horário</th></tr>
+          <tr><th scope="row">Balcão único</th><td>9h00 - 16h00</td></tr>
+          <tr><th scope="row">Biblioteca</th><td>10h00 - 18h00</td></tr>
+        </table>
+      </section>
+      <section id="contactos">
+        <h2>Contactos</h2>
+        <form action="#">
+          <label for="email">Email</label>
+          <input id="email" type="email" name="email">
+          <label for="mensagem">Mensagem</label>
+          <textarea id="mensagem" name="mensagem"></textarea>
+          <button type="submit">Enviar</button>
+        </form>
+      </section>
+    </main>
+    <footer>
+      <p>&copy; Município Exemplo</p>
+    </footer>
+  </body>
+</html>
