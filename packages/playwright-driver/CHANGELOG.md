@@ -1,5 +1,13 @@
 # @qualweb/playwright-driver
 
+## 1.0.2
+
+### Patch Changes
+
+- Peer dependency on @qualweb/core widened to `^0.9.4 || ^0.10.0`. Core 0.10.0 only adds optional driver members, so this driver works with both.
+- Updated dependencies [8cc9037]
+  - @qualweb/core@0.10.0
+
 ## 1.0.1
 
 ### Patch Changes
