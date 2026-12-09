@@ -1,6 +1,6 @@
 {
   "name": "@qualweb/cli",
-  "version": "0.7.33",
+  "version": "0.7.34",
   "description": "QualWeb evaluator command line interface",
   "main": "dist/cli.js",
   "bin": {
@@ -41,10 +41,10 @@
   "license": "ISC",
   "dependencies": {
     "@qualweb/act-rules": "0.8.6",
-    "@qualweb/best-practices": "0.7.13",
-    "@qualweb/core": "0.9.5",
+    "@qualweb/best-practices": "0.7.14",
+    "@qualweb/core": "0.10.0",
     "@qualweb/counter": "0.3.5",
-    "@qualweb/earl-reporter": "0.5.19",
+    "@qualweb/earl-reporter": "0.5.20",
     "@qualweb/wcag-techniques": "0.4.9",
     "commander": "^12.1.0",
     "log-update": "^4.0.0"

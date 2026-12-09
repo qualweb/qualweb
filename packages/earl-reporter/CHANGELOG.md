@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.5.20
+
+### Patch Changes
+
+- Updated dependencies [8cc9037]
+  - @qualweb/core@0.10.0
+
 ## 0.5.19
 
 ### Patch Changes
