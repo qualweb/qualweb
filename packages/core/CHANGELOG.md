@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+### Minor Changes
+
+- 8cc9037: Add single mode, remote CDP browser support, and PuppeteerFingerprintDriver
+
 ## 0.9.5
 
 ### Patch Changes

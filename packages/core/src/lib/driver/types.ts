@@ -59,6 +59,12 @@ export interface DriverPage {
    */
   readonly nativePage: unknown;
 
+  /**
+   * When true, the source HTML is taken from the navigation response instead of
+   * a separate HTTP request made outside the browser.
+   */
+  readonly sourceFromNavigation?: boolean;
+
   url(): string;
 
   title(): Promise<string>;
@@ -148,6 +154,25 @@ export interface DriverPool {
   onTaskError(handler: (error: Error, data: EvaluationJobData) => void): void;
 }
 
+/** Processes one evaluation job on a page prepared by the driver. */
+export type EvaluationHandler = (page: DriverPage, data: EvaluationJobData) => Promise<void>;
+
+export type SessionOptions = {
+  /** Time limit of each run, in milliseconds. */
+  timeout?: number;
+};
+
+/**
+ * Runs one evaluation per call, with no queue: the result or the error belongs
+ * to that call. Concurrency and retries are left to the caller.
+ */
+export interface DriverSession {
+  /** Runs the handler on a page in its own isolated browser context. */
+  run(data: EvaluationJobData, handler: EvaluationHandler): Promise<void>;
+
+  close(): Promise<void>;
+}
+
 /**
  * A page as consumed by @qualweb/crawler: the minimal surface needed to
  * open urls and extract links. Kept intentionally small so both raw
@@ -196,6 +221,12 @@ export interface Driver {
    * receive their launch options at construction time and may ignore this.
    */
   launchPool(clusterOptions?: ClusterOptions, browserOptions?: unknown): Promise<DriverPool>;
+
+  /**
+   * Opens a browser for single evaluations. Optional: not every driver
+   * supports it. Parameters mirror those of {@link Driver.launchPool}.
+   */
+  launchSession?(options?: SessionOptions, browserOptions?: unknown): Promise<DriverSession>;
 
   /**
    * Launches an isolated browser context for crawling.

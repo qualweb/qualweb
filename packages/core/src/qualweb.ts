@@ -13,9 +13,15 @@ import {
   QualwebOptions,
   QualwebPlugin,
   PuppeteerPlugins,
-  ClusterOptions,
+  StartOptions,
 } from './lib';
-import type { Driver, DriverPool, DriverViewport, LoadEvent } from './lib/driver/types';
+import type {
+  Driver,
+  DriverPool,
+  DriverSession,
+  DriverViewport,
+  LoadEvent,
+} from './lib/driver/types';
 import { PuppeteerDriver, PuppeteerLaunchOptions } from './lib/driver/puppeteer/PuppeteerDriver';
 import { PuppeteerDriverPage } from './lib/driver/puppeteer/PuppeteerDriverPage';
 
@@ -37,6 +43,11 @@ export class QualWeb {
   private pool?: DriverPool;
 
   /**
+   * Browser session used in `single` mode.
+   */
+  private session?: DriverSession;
+
+  /**
    * Array of plugins added with QualWeb.use().
    */
   private readonly pluginManager = new PluginManager();
@@ -55,19 +66,30 @@ export class QualWeb {
   }
 
   /**
-   * Starts the browser (pool) used for evaluations.
+   * Starts the browser used for evaluations: a pool by default, or a session
+   * for one page at a time when `startOptions.mode` is `single`.
    *
-   * @param {ClusterOptions} clusterOptions - Options for pool initialization.
+   * @param {StartOptions} startOptions - Mode and its options.
    * @param {PuppeteerLaunchOptions} puppeteerOptions - Launch options for the
    * default Puppeteer driver - check https://pptr.dev/api/puppeteer.launchoptions.
+   * The pool replaces the driver's launch options with these; `single` mode
+   * merges them, and may connect to a remote Chrome.
    * Custom drivers receive their launch options at construction time instead
    * and may ignore this parameter.
    */
   public async start(
-    clusterOptions?: ClusterOptions,
+    startOptions?: StartOptions,
     puppeteerOptions?: PuppeteerLaunchOptions
   ): Promise<void> {
-    this.pool = await this.driver.launchPool(clusterOptions, puppeteerOptions);
+    if (startOptions?.mode !== 'single') {
+      this.pool = await this.driver.launchPool(startOptions, puppeteerOptions);
+      return;
+    }
+
+    if (!this.driver.launchSession) {
+      throw new Error('The browser driver does not support the single mode.');
+    }
+    this.session = await this.driver.launchSession({ timeout: startOptions.timeout }, puppeteerOptions);
   }
 
   /**
@@ -83,9 +105,11 @@ export class QualWeb {
   }
 
   /**
-   * Closes the browser (pool).
+   * Closes the browser (pool and session).
    */
   public async stop(): Promise<void> {
+    await this.session?.close();
+    this.session = undefined;
     await this.pool?.close();
   }
 
@@ -96,6 +120,10 @@ export class QualWeb {
    * @returns List of reports.
    */
   public async evaluate(options: QualwebOptions): Promise<Record<string, QualwebReport>> {
+    if (this.session) {
+      return this.evaluateSingle(this.session, options);
+    }
+
     const urls = await this.checkUrls(options);
 
     if (!options.translate) {
@@ -118,6 +146,28 @@ export class QualWeb {
     await this.pool?.idle();
 
     errorManager.showErrorsIfAny();
+
+    return reports;
+  }
+
+  private async evaluateSingle(
+    session: DriverSession,
+    options: QualwebOptions
+  ): Promise<Record<string, QualwebReport>> {
+    const url = options.url ? decodeURIComponent(options.url).trim() : undefined;
+    const html = options.html?.trim() ? options.html : undefined;
+
+    if (Boolean(url) === Boolean(html) || options.urls || options.file || options.crawl) {
+      throw new Error('Invalid input method: the single mode takes either a url or html.');
+    }
+
+    const evaluationOptions: QualwebOptions = { ...options, translate: options.translate ?? 'en' };
+    const reports: Record<string, QualwebReport> = {};
+
+    await session.run({ url, html }, async (page) => {
+      const qwPage = new QualwebPage(this.pluginManager, page, url, html);
+      reports[url ?? 'customHtml'] = await new EvaluationManager(qwPage).evaluate(evaluationOptions);
+    });
 
     return reports;
   }

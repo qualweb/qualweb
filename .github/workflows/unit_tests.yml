@@ -46,7 +46,10 @@ jobs:
         run: cat .github/outputs/modified_files.txt
 
       - name: Get affected workspaces
-        run: echo AFFECTED_WORKSPACES="$(npx ts-node scripts/get_modified_workspaces.ts .github/outputs/modified_files.txt)" >> "$GITHUB_ENV"
+        # Assigned on its own line so that a failing script fails the step.
+        run: |
+          AFFECTED="$(npx ts-node scripts/get_modified_workspaces.ts .github/outputs/modified_files.txt)"
+          echo "AFFECTED_WORKSPACES=$AFFECTED" >> "$GITHUB_ENV"
 
       - name: List affected workspaces
         run: echo $AFFECTED_WORKSPACES

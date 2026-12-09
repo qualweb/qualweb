@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.34
+
+### Patch Changes
+
+- Updated dependencies [5627b52]
+- Updated dependencies [8cc9037]
+  - @qualweb/best-practices@0.7.14
+  - @qualweb/core@0.10.0
+  - @qualweb/earl-reporter@0.5.20
+
 ## 0.7.33
 
 ### Patch Changes
