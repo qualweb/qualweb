@@ -24,9 +24,15 @@ jobs:
   all_unit_tests:
     name: Unit tests
     uses: ./.github/workflows/all_unit_tests.yml
+    # A newer push cancels older test runs. The release job is never cancelled.
+    concurrency:
+      group: release-tests-${{ github.ref }}
+      cancel-in-progress: true
 
   release:
     name: Release
+    # npm only accepts publications coming from the official repository.
+    if: github.repository == 'qualweb/qualweb'
     runs-on: ubuntu-latest
     # needs: all_unit_tests # Release step will ONLY run if unit tests complete.
     permissions:
