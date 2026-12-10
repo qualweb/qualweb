@@ -103,13 +103,20 @@ const consistencyMapping = {
   inapplicable: [PASSED, INAPPLICABLE, CANTTELL]
 };
 
+// CI splits the rules over several jobs, e.g. ACT_SHARD=2/4.
+const [shard, shards] = (process.env.ACT_SHARD || '1/1').split('/').map(Number);
+const rulesToTest = Object.keys(mapping).filter((_, index) => index % shards === shard - 1);
+
 describe('ACT rules', () => {
-  for (const ruleToTest in mapping) {
+  for (const ruleToTest of rulesToTest) {
     const ruleId = mapping[ruleToTest];
 
     describe(`${ruleToTest} (${ruleId})`, function () {
       let browser: Browser;
       let browserContext: BrowserContext;
+
+      // The default of 2s is too short to start and close Chrome on a busy CI runner.
+      this.timeout(30000);
 
       // Fire up Puppeteer before any test runs. All tests are run in their
       // own browser contexts, so restarting puppeteer itself should not be
@@ -117,7 +124,7 @@ describe('ACT rules', () => {
       before(async () => browser = await launchBrowser());
 
       // Close the puppeteer instance once all tests have run.
-      after(async () => await browser.close());
+      after(async () => await browser?.close());
 
       // Create a unique browser context for each test.
       // FIXME: puppeteer no longer has createIncognitoBrowserContext() - is this a problem?
