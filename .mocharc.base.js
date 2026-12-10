@@ -9,6 +9,10 @@ module.exports = {
   "color": true,
   "ui": "bdd",
 
+  // A browser or server left open by a failing hook would otherwise keep mocha
+  // running until the CI job is killed.
+  "exit": true,
+
   // Default spec for files to test.
   "spec": "test/**/*.spec.ts",
 

@@ -10,20 +10,20 @@ on:
       - develop
   workflow_call:
 
+# A new push to the same pull request cancels the run in progress.
+concurrency:
+  group: unit-tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  unit_tests:
-    name: Unit Tests
+  affected:
+    name: Affected workspaces
     runs-on: ubuntu-latest
+    outputs:
+      workspaces: ${{ steps.affected.outputs.workspaces }}
     steps:
-      # Setup/prelims
       - name: Checkout
         uses: actions/checkout@v4
-
-      # Disable AppArmor to allow Chrome/Puppeteer to run in the container.
-      # Ripped from https://github.com/puppeteer/puppeteer/blob/main/.github/workflows/daily.yml
-      # See also: https://github.com/puppeteer/puppeteer/blob/main/docs/troubleshooting.md
-      - name: Disable AppArmor
-        run: echo 0 | sudo tee /proc/sys/kernel/apparmor_restrict_unprivileged_userns
 
       - name: Setup (cache, dependencies)
         uses: ./.github/actions/install_and_cache_dependencies
@@ -46,72 +46,29 @@ jobs:
         run: cat .github/outputs/modified_files.txt
 
       - name: Get affected workspaces
+        id: affected
         # Assigned on its own line so that a failing script fails the step.
         run: |
           AFFECTED="$(npx ts-node scripts/get_modified_workspaces.ts .github/outputs/modified_files.txt)"
-          echo "AFFECTED_WORKSPACES=$AFFECTED" >> "$GITHUB_ENV"
+          echo "workspaces=$AFFECTED" >> "$GITHUB_OUTPUT"
 
       - name: List affected workspaces
-        run: echo $AFFECTED_WORKSPACES
+        run: echo ${{ steps.affected.outputs.workspaces }}
 
-      # Build all packages. Do this AFTER the changed files check. After we
-      # build everything, a lot of things may look changed to the changed-files
-      # action.
-      - name: Build
-        run: npm -ws run build
+  tests:
+    needs: affected
+    if: needs.affected.outputs.workspaces != ''
+    uses: ./.github/workflows/all_unit_tests.yml
+    with:
+      workspaces: ${{ needs.affected.outputs.workspaces }}
 
-      - name: "@qualweb/act-rules"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/act-rules')
-        run: npm run -w @qualweb/act-rules test
-
-      - name: "@qualweb/best-practices"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/best-practices')
-        run: npm run -w @qualweb/best-practices test
-
-      - name: "@qualweb/cli"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/cli')
-        run: npm run -w @qualweb/cli test
-
-      - name: "@qualweb/core"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/core')
-        run: npm run -w @qualweb/core test
-
-      - name: "@qualweb/counter"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/counter')
-        run: npm run -w @qualweb/counter test
-
-      - name: "@qualweb/crawler"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/crawler')
-        run: npm run -w @qualweb/crawler test
-
-      - name: "@qualweb/earl-reporter"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/earl-reporter')
-        run: npm run -w @qualweb/earl-reporter test
-
-      - name: "@qualweb/locale"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/locale')
-        run: npm run -w @qualweb/locale test
-
-      - name: Install Playwright browsers
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/playwright-driver')
-        run: npx playwright install --with-deps chromium
-
-      - name: "@qualweb/playwright-driver"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/playwright-driver')
-        run: npm run -w @qualweb/playwright-driver test
-
-      - name: "@qualweb/qw-element"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/qw-element')
-        run: npm run -w @qualweb/qw-element test
-
-      - name: "@qualweb/qw-page"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/qw-page')
-        run: npm run -w @qualweb/qw-page test
-
-      - name: "@qualweb/util"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/util')
-        run: npm run -w @qualweb/util test
-
-      - name: "@qualweb/wcag-techniques"
-        if: always() && contains(env.AFFECTED_WORKSPACES, '@qualweb/wcag-techniques')
-        run: npm run -w @qualweb/wcag-techniques test
+  # Keeps a single check, with the same name as before, for the whole run.
+  unit_tests:
+    name: Unit Tests
+    needs: [affected, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check the results
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1

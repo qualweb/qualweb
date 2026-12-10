@@ -9,6 +9,14 @@ runs:
       with:
         node-version: "20"
         registry-url: https://registry.npmjs.org
+        cache: npm
+
+    # Puppeteer downloads Chrome here when the dependencies are installed.
+    - name: Cache Puppeteer browsers
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/puppeteer
+        key: ${{ runner.os }}-puppeteer-${{ hashFiles('package-lock.json') }}
 
     # The steps that have been commented out are specific for caching the PNPM
     # store (central dependency cache) between builds. It has been kept in case

@@ -1,11 +1,40 @@
+# Runs the tests with one job per workspace. Without `workspaces`, runs them all.
 name: All Unit Tests
 on:
   workflow_call:
+    inputs:
+      workspaces:
+        description: Space separated names of the workspaces to test.
+        type: string
+        default: ''
 
 jobs:
-  unit_tests:
-    name: All Unit Tests
+  plan:
+    name: Plan
     runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build the test matrix
+        id: matrix
+        env:
+          WORKSPACES: ${{ inputs.workspaces }}
+        run: |
+          MATRIX="$(node scripts/test_matrix.js $WORKSPACES)"
+          echo "matrix=$MATRIX" >> "$GITHUB_OUTPUT"
+
+  unit_tests:
+    name: ${{ matrix.workspace }} ${{ matrix.shard }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      # A failing package must not hide the results of the others.
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       # Setup/prelims
       - name: Checkout
@@ -24,8 +53,17 @@ jobs:
       - name: Build
         run: npm -ws run build
 
+      - name: Cache Playwright browsers
+        if: matrix.workspace == '@qualweb/playwright-driver'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('package-lock.json') }}
+
       - name: Install Playwright browsers
+        if: matrix.workspace == '@qualweb/playwright-driver'
         run: npx playwright install --with-deps chromium
+
       - name: Inject Puppeteer Config
         run: |
           cat <<EOF > .puppeteerrc.cjs
@@ -45,8 +83,9 @@ jobs:
           };
           EOF
 
-      - name: "All unit tests"
-        run: npm -ws test
+      - name: Test
+        run: npm run -w ${{ matrix.workspace }} test
         env:
           CI: true
+          ACT_SHARD: ${{ matrix.shard }}
           PUPPETEER_ARGS: "--no-sandbox --disable-setuid-sandbox --disable-dev-shm-usage --no-zygote"
