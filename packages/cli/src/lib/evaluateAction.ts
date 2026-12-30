@@ -125,9 +125,9 @@ class QualwebOptionsBuilder {
 
       this.qualwebOptions.modules.push(
         new WCAGTechniquesModule({
-          include: this.opts.actRules?.ok,
-          exclude: this.opts.excludeAct?.ok,
-          levels: this.opts.actLevels,
+          include: this.opts.wcagTechniques?.ok,
+          exclude: this.opts.excludeWcag?.ok,
+          levels: this.opts.wcagLevels,
         }),
       );
     }
@@ -149,15 +149,15 @@ class QualwebOptionsBuilder {
         hasValidationErrors = true;
       }
     
-      if (this.opts.excludeWcag && this.opts.excludeWcag.error.length > 0) {
-        console.error(`Unknown best practices in exclusion list: ${this.opts.excludeWcag.error.join(', ')}`);
+      if (this.opts.excludeBp && this.opts.excludeBp.error.length > 0) {
+        console.error(`Unknown best practices in exclusion list: ${this.opts.excludeBp.error.join(', ')}`);
         hasValidationErrors = true;
       }
 
       this.qualwebOptions.modules.push(
         new BestPractices({
-          include: this.opts.actRules?.ok,
-          exclude: this.opts.excludeAct?.ok,
+          include: this.opts.bestPractices?.ok,
+          exclude: this.opts.excludeBp?.ok,
         }),
       );
     }

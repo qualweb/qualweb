@@ -52,8 +52,9 @@ export abstract class Tester {
     if (assertions && assertions.length !== 0) {
       const _assertions = assertions.map((a) => (a.toLowerCase().startsWith('qw') ? a.toUpperCase().trim() : a.trim()));
       for (const [key, assertion] of this.assertions) {
-        this.toExecute[key] =
-          !_assertions.includes(assertion.getCode()) && !_assertions.includes(assertion.getMapping());
+        if (_assertions.includes(assertion.getCode()) || _assertions.includes(assertion.getMapping())) {
+          this.toExecute[key] = false;
+        }
       }
     }
   }
