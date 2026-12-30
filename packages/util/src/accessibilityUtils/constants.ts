@@ -225,12 +225,18 @@ const notDefaultAT = [
 ];
 const notExposedIfEmpty = ['div', 'p', 'pre'];
 const needsToBeInsideDetails = ['summary'];
+// Elements whose children browsers leave out of the accessible name. `canvas` is not one of them.
+const embeddedContentElements = ['audio', 'iframe', 'meter', 'noscript', 'object', 'progress', 'svg', 'video'];
+// Parts of a list or table, which are presentational when the list or table is
+const inheritsPresentationalRole = ['li', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr'];
 
 export {
   notDefaultAT,
   notExposedIfEmpty,
   textContainer,
   needsToBeInsideDetails,
+  embeddedContentElements,
+  inheritsPresentationalRole,
   childPresentationalRole,
   elementsLikeHtml,
   noAccessibleObjectOrChild,

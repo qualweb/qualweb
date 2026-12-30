@@ -1,5 +1,5 @@
 import type { QWElement } from '@qualweb/qw-element';
-import { formElements, typesWithLabel } from './constants';
+import { embeddedContentElements, formElements, inheritsPresentationalRole, typesWithLabel } from './constants';
 import getAccessibleNameSVGRecursion from './getAccessibleNameSVGRecursion';
 
 function getAccessibleNameRecursion(element: QWElement, recursion: boolean, isWidget: boolean): string | undefined {
@@ -72,7 +72,12 @@ function getAccessibleNameRecursion(element: QWElement, recursion: boolean, isWi
     AName = '';
   } else if (
     allowNameFromContent ||
-    (((role && allowNameFromContent) || !role || role === 'generic' || role === 'paragraph') && recursion) ||
+    (((role && allowNameFromContent) ||
+      !role ||
+      role === 'generic' ||
+      role === 'paragraph' ||
+      isPresentationalWithContent(element)) &&
+      recursion) ||
     name === 'label'
   ) {
     AName = getFirstNotUndefined(getTextFromCss(element, isWidget), title);
@@ -81,6 +86,25 @@ function getAccessibleNameRecursion(element: QWElement, recursion: boolean, isWi
   }
 
   return AName;
+}
+
+function isPresentational(element: QWElement): boolean {
+  const role = window.AccessibilityUtils.getElementRoleAName(element, '');
+  if (role === 'presentation' || role === 'none') {
+    return true;
+  }
+  // The items of a presentational list and the parts of a presentational table are presentational too.
+  const parent = element.getElementParent();
+  return (
+    !element.elementHasAttribute('role') &&
+    inheritsPresentationalRole.includes(element.getElementTagName()) &&
+    parent !== null &&
+    isPresentational(parent)
+  );
+}
+
+function isPresentationalWithContent(element: QWElement): boolean {
+  return isPresentational(element) && !embeddedContentElements.includes(element.getElementTagName());
 }
 
 function getFirstNotUndefined(...args: any[]): string | undefined {
@@ -168,8 +192,7 @@ function getAccessibleNameFromAriaLabelledBy(
 
   for (const id of ListIdRefs) {
     if (id !== '' /*&& elementID !== id*/) elem = window.qwPage.getElementByID(id);
-    if (elem)
-      accessNameFromId = window.AccessibilityUtils.getAccessibleNameRecursion(elem, true, isWidget && elementID !== id);
+    if (elem) accessNameFromId = getAccessibleNameFromReference(elem, isWidget && elementID !== id);
     if (accessNameFromId) {
       if (result) {
         result += accessNameFromId.trim() + ' ';
@@ -181,6 +204,15 @@ function getAccessibleNameFromAriaLabelledBy(
     }
   }
   return result ? result.trim() : result;
+}
+
+function getAccessibleNameFromReference(element: QWElement, isWidget: boolean): string | undefined {
+  const aName = getAccessibleNameFromChild(element, isWidget);
+  if (Boolean(aName?.trim()) || !isPresentational(element)) {
+    return aName;
+  }
+  // Browsers still use the alt or title of a referenced element that has a presentational role but no content.
+  return window.AccessibilityUtils.getAccessibleNameRecursion(element, true, isWidget);
 }
 
 function getTextFromCss(element: QWElement, isWidget: boolean): string {
@@ -211,9 +243,8 @@ function getAccessibleNameFromChildren(element: QWElement, isWidget: boolean): A
   const elementAnames = new Array<string>();
   if (children) {
     for (const child of children) {
-      const role = window.AccessibilityUtils.getElementRoleAName(child, '');
-      if (!window.DomUtils.isElementHidden(child) && role !== 'presentation' && role !== 'none') {
-        aName = window.AccessibilityUtils.getAccessibleNameRecursion(child, true, isWidget);
+      if (!window.DomUtils.isElementHidden(child)) {
+        aName = getAccessibleNameFromChild(child, isWidget);
         if (aName) {
           elementAnames.push(aName);
         } else {
@@ -225,6 +256,20 @@ function getAccessibleNameFromChildren(element: QWElement, isWidget: boolean): A
     }
   }
   return elementAnames;
+}
+
+function getAccessibleNameFromChild(child: QWElement, isWidget: boolean): string | undefined {
+  const ignoresPresentationalRole =
+    window.AccessibilityUtils.isElementFocusable(child) ||
+    child.elementHasAttribute('aria-labelledby') ||
+    window.AccessibilityUtils.elementHasGlobalARIAPropertyOrAttribute(child);
+  // Browsers ignore a presentational role on focusable elements and on those with global ARIA attributes.
+  // The content of a slot is what is assigned to it, whatever its role is.
+  if (ignoresPresentationalRole || child.getElementTagName() === 'slot' || !isPresentational(child)) {
+    return window.AccessibilityUtils.getAccessibleNameRecursion(child, true, isWidget);
+  }
+  // A presentational role removes the semantics and native text alternative of an element, not its content.
+  return isPresentationalWithContent(child) ? getTextFromCss(child, isWidget) : '';
 }
 
 function getAccessibleNameFromShadowChildren(element: QWElement): string | undefined {
